@@ -12,14 +12,14 @@ Windows automation: **close the laptop lid → a Tuya smart socket turns ON** (e
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
    Installs Python 3.12 via `winget` if missing, creates a venv, installs deps, sets
-   *lid close = Do nothing* (otherwise Windows sleeps and the sound stops), and registers a
-   hidden scheduled task `LidSocketControl` (starts at logon, auto-restarts).
+   *lid close = Do nothing* (otherwise Windows sleeps and the sound stops), and adds a
+   per-user autostart entry (HKCU Run key) and starts the hidden watcher.
 3. Link your socket:
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\configure.ps1
    ```
    Runs the tinytuya wizard, scans your LAN, lets you pick the socket, and toggles it
-   OFF → ON → OFF as a test. Then the background task is (re)started.
+   OFF → ON → OFF as a test. Then the background watcher is (re)started.
 
 Logs: `lid_socket.log`. Uninstall: `.\install.ps1 -Uninstall`.
 
@@ -40,8 +40,8 @@ Local control needs a per-device *local key*, which only the Tuya cloud has.
 ## Notes
 
 - Reserve the socket's IP in your router (DHCP reservation); the saved IP is used directly.
-- Behaviour reversed (socket ON when lid open)? Set `"invert": true` in `config.json`, then restart the task
-  (`Stop-ScheduledTask LidSocketControl; Start-ScheduledTask LidSocketControl`). `lid_socket.log` shows the raw lid value per event.
+- Behaviour reversed (socket ON when lid open)? Set `"invert": true` in `config.json`, then re-run `.\configure.ps1`
+  (or `.\install.ps1`) to restart the watcher. `lid_socket.log` shows the raw lid value per event.
 - Socket switch isn't datapoint 1? Edit `switch_dps` in `config.json`.
 - If the LAN broadcast scan finds nothing (VPN, odd routing), `setup_device.py` falls back to probing
   port 6668 across the subnet; pass `--subnet 192.168.1` to override detection.

@@ -1,15 +1,14 @@
 # Run in PowerShell:  powershell -ExecutionPolicy Bypass -File .\install.ps1
-# Installs Python deps, sets lid-close to 'do nothing', registers the background task.
+# Installs Python deps, sets lid-close to 'do nothing', starts it at every logon.
 # Optional: -Uninstall
 param([switch]$Uninstall)
 $ErrorActionPreference = "Stop"
 $dir  = $PSScriptRoot
-$task = "LidSocketControl"
+. "$PSScriptRoot\service.ps1"
 
 if ($Uninstall) {
-    Stop-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue
-    Write-Host "Removed scheduled task."; return
+    Stop-Watcher; Disable-Autostart; Remove-OldTask
+    Write-Host "Stopped and removed autostart."; return
 }
 
 # 1. Python venv + deps
@@ -49,15 +48,12 @@ powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
 powercfg /setactive SCHEME_CURRENT
 Write-Host "Lid-close action set to 'Do nothing' (AC + battery)."
 
-# 3. Scheduled task: start at logon, hidden, auto-restart
-$action   = New-ScheduledTaskAction -Execute "$dir\.venv\Scripts\pythonw.exe" -Argument "`"$dir\lid_socket.py`"" -WorkingDirectory $dir
-$trigger  = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-            -RestartCount 99 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
-Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
+# 3. Autostart at logon (HKCU Run key, hidden, no admin needed) and start now
+Remove-OldTask
+Enable-Autostart $dir
 if (Test-Path "$dir\config.json") {
-    Start-ScheduledTask -TaskName $task
+    Start-Watcher $dir
     Write-Host "Installed and started. Logs: $dir\lid_socket.log"
 } else {
-    Write-Host "Installed. Next: run .\configure.ps1 to link your socket (the task starts after that)."
+    Write-Host "Installed. Next: run .\configure.ps1 to link your socket (it starts after that)."
 }
