@@ -13,14 +13,16 @@ if ($Uninstall) {
 }
 
 # 1. Python venv + deps
+function Test-Cmd($exe, $cmdArgs) {
+    # Native stderr (e.g. the Microsoft Store 'python' stub) must not abort the script under -Stop.
+    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { $null = & $exe @cmdArgs --version 2>&1; return ($LASTEXITCODE -eq 0) }
+    catch { return $false }
+    finally { $ErrorActionPreference = $old }
+}
 function Find-Python {
-    # 'py' launcher is the reliable one; plain 'python' may be the Microsoft Store stub, so test it.
-    if (Get-Command py -ErrorAction SilentlyContinue) {
-        & py -3 --version 2>$null; if ($LASTEXITCODE -eq 0) { return @("py", "-3") }
-    }
-    if (Get-Command python -ErrorAction SilentlyContinue) {
-        & python --version 2>$null; if ($LASTEXITCODE -eq 0) { return @("python") }
-    }
+    if ((Get-Command py -ErrorAction SilentlyContinue) -and (Test-Cmd "py" @("-3"))) { return @("py", "-3") }
+    if ((Get-Command python -ErrorAction SilentlyContinue) -and (Test-Cmd "python" @())) { return @("python") }
     return $null
 }
 $py = Find-Python
