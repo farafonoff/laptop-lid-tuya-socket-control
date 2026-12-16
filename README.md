@@ -40,6 +40,8 @@ Local control needs a per-device *local key*, which only the Tuya cloud has.
 ## Notes
 
 - Reserve the socket's IP in your router (DHCP reservation); the saved IP is used directly.
+- Behaviour reversed (socket ON when lid open)? Set `"invert": true` in `config.json`, then restart the task
+  (`Stop-ScheduledTask LidSocketControl; Start-ScheduledTask LidSocketControl`). `lid_socket.log` shows the raw lid value per event.
 - Socket switch isn't datapoint 1? Edit `switch_dps` in `config.json`.
 - If the LAN broadcast scan finds nothing (VPN, odd routing), `setup_device.py` falls back to probing
   port 6668 across the subnet; pass `--subnet 192.168.1` to override detection.

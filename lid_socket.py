@@ -81,9 +81,11 @@ def on_message(hwnd, msg, wparam, lparam):
     global desired
     if msg == WM_POWERBROADCAST and wparam == PBT_POWERSETTINGCHANGE:
         s = ctypes.cast(lparam, ctypes.POINTER(PBS)).contents
-        closed = (s.Data[0] == 0)  # 0 = closed, 1 = open
-        log(f"lid {'closed' if closed else 'open'}")
-        desired = closed
+        raw = s.Data[0]
+        closed = (raw == 0)  # documented: 0 = closed, 1 = open
+        want_on = closed != bool(CFG.get("invert", False))
+        log(f"lid event raw={raw} ({'closed' if closed else 'open'}), invert={CFG.get('invert', False)} -> want socket {'ON' if want_on else 'OFF'}")
+        desired = want_on
         wake.set()
         return 0
     if msg == WM_DESTROY:
