@@ -1,0 +1,7 @@
+{
+  "device_id": "YOUR_DEVICE_ID",
+  "ip": "192.168.x.x",
+  "local_key": "YOUR_LOCAL_KEY",
+  "version": 3.4,
+  "switch_dps": 1
+}

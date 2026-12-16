@@ -1,0 +1,7 @@
+config.json
+devices.json
+tuya-raw.json
+tinytuya.json
+snapshot.json
+.venv/
+*.log
