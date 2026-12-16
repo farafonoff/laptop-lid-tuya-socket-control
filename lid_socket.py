@@ -3,15 +3,18 @@
 Event-driven via GUID_LIDSWITCH_STATE_CHANGE (pure ctypes, no pywin32).
 Run with pythonw.exe for no console window; logs go to lid_socket.log.
 """
-import ctypes, json, logging, threading, time
+import ctypes, json, logging, sys, threading, time
 from ctypes import wintypes
 from pathlib import Path
-import tinytuya
 
 HERE = Path(__file__).parent
 logging.basicConfig(filename=HERE / "lid_socket.log", level=logging.INFO,
                     format="%(asctime)s %(message)s")
 log = logging.info
+# pythonw has no console: make sure any crash (even import errors) lands in the log
+sys.excepthook = lambda t, v, tb: logging.error("CRASH", exc_info=(t, v, tb))
+log(f"process start (python {sys.version.split()[0]}, exe {sys.executable})")
+import tinytuya
 CFG = json.loads((HERE / "config.json").read_text())
 
 # ---- Tuya worker: always converges to the latest desired state, retries on failure
@@ -67,6 +70,12 @@ class WNDCLASS(ctypes.Structure):
                 ("lpszMenuName", wintypes.LPCWSTR), ("lpszClassName", wintypes.LPCWSTR)]
 
 u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
+k32.GetModuleHandleW.restype = wintypes.HMODULE
+k32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+u32.RegisterClassW.argtypes = [ctypes.c_void_p]
+u32.GetMessageW.argtypes = [ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.UINT]
+u32.TranslateMessage.argtypes = [ctypes.c_void_p]
+u32.DispatchMessageW.argtypes = [ctypes.c_void_p]
 u32.DefWindowProcW.restype = LRESULT
 u32.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
 u32.CreateWindowExW.restype = wintypes.HWND
@@ -101,6 +110,8 @@ def main():
     u32.RegisterClassW(ctypes.byref(wc))
     hwnd = u32.CreateWindowExW(0, "LidSocketWnd", "LidSocket", 0, 0, 0, 0, 0,
                                None, None, hinst, None)
+    if not hwnd:
+        raise ctypes.WinError()
     guid = GUID()
     ctypes.windll.ole32.CLSIDFromString(GUID_LIDSWITCH, ctypes.byref(guid))
     if not u32.RegisterPowerSettingNotification(hwnd, ctypes.byref(guid), 0):  # 0 = DEVICE_NOTIFY_WINDOW_HANDLE
