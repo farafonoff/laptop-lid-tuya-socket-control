@@ -1,5 +1,5 @@
 # Run in PowerShell:  powershell -ExecutionPolicy Bypass -File .\install.ps1
-# Installs Python deps, sets lid-close to 'do nothing', starts it at every logon.
+# Installs Python deps, sets lid-close to 'sleep', starts it at every logon.
 # Optional: -Uninstall
 param([switch]$Uninstall)
 $ErrorActionPreference = "Stop"
@@ -42,11 +42,12 @@ if (-not (Test-Path "$dir\.venv")) {
 }
 & "$dir\.venv\Scripts\python.exe" -m pip install -q -r "$dir\requirements.txt"
 
-# 2. Lid close must do nothing, else Windows sleeps and the sound stops
-powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
-powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+# 2. Closing the lid should put the laptop to sleep (that's what triggers the socket-off).
+#    0.1.x/0.2.x set it to "Do nothing"; restore Sleep.
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 1
+powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 1
 powercfg /setactive SCHEME_CURRENT
-Write-Host "Lid-close action set to 'Do nothing' (AC + battery)."
+Write-Host "Lid-close action set to 'Sleep' (AC + battery)."
 
 # 3. Autostart at logon (HKCU Run key, hidden, no admin needed) and start now
 Remove-OldTask

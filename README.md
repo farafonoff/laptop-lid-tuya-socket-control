@@ -1,8 +1,10 @@
-# Laptop lid → Tuya socket
+# Laptop sleep/wake → Tuya socket
 
-Windows automation: **close the laptop lid → a Tuya smart socket turns ON** (e.g. a subwoofer),
-**open the lid → OFF**. Uses the Tuya LAN protocol via [tinytuya](https://github.com/jasonacox/tinytuya)
-(works offline, ~instant). Lid events come from a Windows power notification, no polling.
+Windows automation: **before the laptop sleeps (e.g. you close the lid) a Tuya smart socket turns OFF**
+(e.g. a subwoofer), and it turns **ON** again when the laptop wakes / you log in. Shutdown and logoff also
+switch it off. Uses the Tuya LAN protocol via [tinytuya](https://github.com/jasonacox/tinytuya)
+(works offline, fast). It listens to Windows' suspend/resume broadcasts rather than the lid switch, because
+some laptops (e.g. HP OMEN 16) never report lid events to apps.
 
 ## Install
 
@@ -12,7 +14,7 @@ Windows automation: **close the laptop lid → a Tuya smart socket turns ON** (e
    powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
    Installs Python 3.12 via `winget` if missing, creates a venv, installs deps, sets
-   *lid close = Do nothing* (otherwise Windows sleeps and the sound stops), and adds a
+   *lid close = Sleep*, and adds a
    per-user autostart entry (HKCU Run key) and starts the hidden watcher.
 3. Link your socket:
    ```powershell
@@ -40,10 +42,10 @@ Local control needs a per-device *local key*, which only the Tuya cloud has.
 ## Notes
 
 - Reserve the socket's IP in your router (DHCP reservation); the saved IP is used directly.
-- Behaviour reversed (socket ON when lid open)? Set `"invert": true` in `config.json`, then re-run `.\configure.ps1`
-  (or `.\install.ps1`) to restart the watcher. `lid_socket.log` shows the raw lid value per event.
+- The OFF command must finish within ~2 s of Windows announcing sleep; local LAN control normally takes well under 1 s.
+  `lid_socket.log` shows each suspend/resume and how long the call took.
 - Socket switch isn't datapoint 1? Edit `switch_dps` in `config.json`.
 - If the LAN broadcast scan finds nothing (VPN, odd routing), `setup_device.py` falls back to probing
   port 6668 across the subnet; pass `--subnet 192.168.1` to override detection.
-- Lid state is read through `GUID_LIDSWITCH_STATE_CHANGE`; the script is pure `ctypes`.
+- Pure `ctypes`, no pywin32. `diagnose_lid.py` prints raw Windows power events if you need to debug.
 - Status: written without access to a Windows machine at the time; please report issues.
