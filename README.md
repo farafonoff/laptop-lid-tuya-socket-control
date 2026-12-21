@@ -39,6 +39,15 @@ Local control needs a per-device *local key*, which only the Tuya cloud has.
    (*Me → scan icon*). Copy any device ID from the list.
 6. `configure.ps1` asks for these. `devices.json` / `config.json` contain secrets; never commit or share them.
 
+## Cloud fallback
+
+If the LAN call fails (plug unreachable, Wi-Fi quirks), the watcher retries through the Tuya cloud.
+It uses the keys the wizard already saved in `tinytuya.json` (same folder); no extra setup. If that file is
+missing, the fallback is simply disabled and the log says so. `lid_socket.log` shows `via local` / `via cloud`.
+The socket's switch code defaults to `switch_1`; override with `"cloud_switch_code"` in `config.json`.
+Note the Tuya IoT Core free trial must be renewed periodically (Cloud → Cloud Services → Extend trial).
+If you regenerate the Access Secret, update `apiSecret` in `tinytuya.json` (or re-run the wizard).
+
 ## Notes
 
 - Reserve the socket's IP in your router (DHCP reservation); the saved IP is used directly.

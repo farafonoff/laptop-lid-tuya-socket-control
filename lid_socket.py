@@ -14,47 +14,21 @@ logging.basicConfig(filename=HERE / "lid_socket.log", level=logging.INFO,
 log = logging.info
 sys.excepthook = lambda t, v, tb: logging.error("CRASH", exc_info=(t, v, tb))
 log(f"process start (python {sys.version.split()[0]})")
-import tinytuya
+from tuya_control import SocketController
 CFG = json.loads((HERE / "config.json").read_text())
 
 desired = True      # awake -> socket ON
-applied = None      # last state successfully pushed
-lock = threading.Lock()
 wake = threading.Event()
 
-def push(on: bool, timeout: float) -> bool:
-    try:
-        d = tinytuya.OutletDevice(CFG["device_id"], CFG["ip"], CFG["local_key"])
-        d.set_version(CFG.get("version", 3.4))
-        d.set_socketTimeout(timeout)
-        d.set_socketRetryLimit(1)
-        r = d.set_status(on, CFG.get("switch_dps", 1))
-        if r and "Error" not in r:
-            return True
-        log(f"tuya error: {r}")
-    except Exception as e:
-        log(f"tuya exception: {e}")
-    return False
-
-def apply(want: bool, timeout: float = 5) -> bool:
-    global applied
-    with lock:
-        if want == applied:
-            return True
-        t0 = time.time()
-        if push(want, timeout):
-            applied = want
-            log(f"socket -> {'ON' if want else 'OFF'} ({time.time()-t0:.2f}s)")
-            return True
-        return False
+ctl = SocketController(CFG, HERE)
 
 def worker():
     # converges to `desired`; retries quickly while pending (e.g. Wi-Fi not back yet after wake)
     while True:
-        wake.wait(timeout=30 if desired == applied else 3)
+        wake.wait(timeout=30 if desired == ctl.applied else 3)
         wake.clear()
-        if desired != applied:
-            apply(desired)
+        if desired != ctl.applied:
+            ctl.apply(desired)
 
 # ---- hidden window to receive power / session broadcasts
 WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_ENDSESSION, WM_DESTROY = 0x218, 0x11, 0x16, 0x2
@@ -86,7 +60,7 @@ def go_to_sleep(reason):
     global desired
     log(reason)
     desired = False
-    apply(False, timeout=2)   # Windows only waits ~2s for this handler
+    ctl.apply(False, local_timeout=1.0)   # Windows only waits ~2s; cloud fallback if LAN fails
 
 def on_message(hwnd, msg, wparam, lparam):
     global desired
@@ -114,6 +88,7 @@ def on_message(hwnd, msg, wparam, lparam):
 
 def main():
     threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=ctl.warm_cloud, daemon=True).start()
     wake.set()  # initial state: awake -> ON
     proc = WNDPROC(on_message)  # keep reference alive
     hinst = k32.GetModuleHandleW(None)
